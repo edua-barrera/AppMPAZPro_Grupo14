@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,11 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.duoc.appmpazpro_grupo14.data.local.entity.ProgresoDesafioEntity
 import cl.duoc.appmpazpro_grupo14.data.remote.AvanceRemotoDto
+import cl.duoc.appmpazpro_grupo14.model.RolUsuario
 import cl.duoc.appmpazpro_grupo14.navigation.Screen
 import cl.duoc.appmpazpro_grupo14.viewmodel.MainViewModel
 import cl.duoc.appmpazpro_grupo14.viewmodel.UsuarioViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ResumenScreen(
     usuarioViewModel: UsuarioViewModel,
@@ -35,7 +37,13 @@ fun ResumenScreen(
     val historial by usuarioViewModel.historialProgreso.collectAsState()
     val avancesRemotos by usuarioViewModel.avancesRemotos.collectAsState()
     val estadoServidor by usuarioViewModel.estadoServidor.collectAsState()
-    val modoDocente by usuarioViewModel.modoDocenteUtp.collectAsState()
+    val rolActual by usuarioViewModel.rolActual.collectAsState()
+
+    var mostrarEditarPerfil by remember { mutableStateOf(false) }
+    var nombreEditInput by remember { mutableStateOf("") }
+    var correoEditInput by remember { mutableStateOf("") }
+    var direccionEditInput by remember { mutableStateOf("") }
+    var errorEditarPerfil by remember { mutableStateOf<String?>(null) }
 
     var itemAEditar by remember { mutableStateOf<ProgresoDesafioEntity?>(null) }
     var textoObservacion by remember { mutableStateOf("") }
@@ -105,7 +113,21 @@ fun ResumenScreen(
                                     Text("ESCUELA ESCRITORA MARCELA PAZ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     Text("San Bernardo • Tercero Básico", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
                                 }
-                                Text("🎓", fontSize = 24.sp)
+                                IconButton(
+                                    onClick = {
+                                        nombreEditInput = estado.nombre
+                                        correoEditInput = estado.correo
+                                        direccionEditInput = estado.direccion
+                                        errorEditarPerfil = null
+                                        mostrarEditarPerfil = true
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ManageAccounts,
+                                        contentDescription = "Modificar perfil",
+                                        tint = Color.White
+                                    )
+                                }
                             }
                         }
 
@@ -142,35 +164,38 @@ fun ResumenScreen(
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.elevatedCardColors(
-                        containerColor = if (modoDocente) Color(0xFFE8F5E9) else Color(0xFFE3F2FD)
+                        containerColor = if (rolActual.puedeCrearRemoto) Color(0xFFE8F5E9) else Color(0xFFE3F2FD)
                     )
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (modoDocente) "Perfil: Docente / Jefatura UTP" else "Perfil: Estudiante 3.º Básico",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = if (modoDocente) Color(0xFF1B5E20) else Color(0xFF0D47A1)
-                            )
-                            Text(
-                                text = if (modoDocente)
-                                    "Edición y validación de informe pedagógico habilitada."
-                                else
-                                    "Vista estudiante: lectura de logros y compañeros Pokédex.",
-                                fontSize = 11.sp,
-                                color = Color(0xFF334155)
-                            )
+                        Text(
+                            text = "Control de Privilegios (4 Roles)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = if (rolActual.puedeCrearRemoto) Color(0xFF1B5E20) else Color(0xFF0D47A1)
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            RolUsuario.entries.forEach { rolItem ->
+                                FilterChip(
+                                    selected = rolActual == rolItem,
+                                    onClick = { usuarioViewModel.seleccionarRol(rolItem) },
+                                    label = { Text(rolItem.titulo, fontSize = 11.sp) }
+                                )
+                            }
                         }
-                        Switch(
-                            checked = modoDocente,
-                            onCheckedChange = { usuarioViewModel.alternarModoDocente(it) }
+                        Text(
+                            text = rolActual.descripcionPrivilegios,
+                            fontSize = 11.sp,
+                            color = Color(0xFF334155),
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -195,14 +220,14 @@ fun ResumenScreen(
                                 fontSize = 15.sp,
                                 color = Color(0xFF1E293B)
                             )
-                            if (modoDocente) {
+                            if (rolActual.puedeCrearRemoto) {
                                 FilledTonalIconButton(
                                     onClick = {
                                         asignaturaInput = "Lenguaje y Comunicación"
                                         oaInput = "OA 4"
                                         observacionInput = "Completado en plataforma"
                                         estadoLogradoInput = true
-                                        validadoDocenteInput = true
+                                        validadoDocenteInput = rolActual.puedeValidarYEliminarRemoto
                                         mostrarDialogoAgregar = true
                                     }
                                 ) {
@@ -238,7 +263,7 @@ fun ResumenScreen(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        if (modoDocente) {
+                                        if (rolActual.puedeEditarLocal) {
                                             Text(
                                                 text = "Obs: ${item.observacionDocente}",
                                                 fontSize = 12.sp,
@@ -246,7 +271,7 @@ fun ResumenScreen(
                                             )
                                         }
                                     }
-                                    if (modoDocente) {
+                                    if (rolActual.puedeEditarLocal) {
                                         Row {
                                             IconButton(onClick = {
                                                 itemAEditar = item
@@ -254,10 +279,12 @@ fun ResumenScreen(
                                             }) {
                                                 Icon(Icons.Default.Edit, contentDescription = "Editar observación", tint = MaterialTheme.colorScheme.primary)
                                             }
-                                            IconButton(onClick = {
-                                                usuarioViewModel.eliminarProgreso(item)
-                                            }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Eliminar registro", tint = MaterialTheme.colorScheme.error)
+                                            if (rolActual.puedeValidarYEliminarRemoto) {
+                                                IconButton(onClick = {
+                                                    usuarioViewModel.eliminarProgreso(item)
+                                                }) {
+                                                    Icon(Icons.Default.Delete, contentDescription = "Eliminar registro", tint = MaterialTheme.colorScheme.error)
+                                                }
                                             }
                                         }
                                     }
@@ -267,7 +294,7 @@ fun ResumenScreen(
                     }
                 }
 
-                if (modoDocente) {
+                if (rolActual.puedeCrearRemoto || rolActual.puedeValidarYEliminarRemoto) {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.elevatedCardColors(containerColor = Color.White),
@@ -303,9 +330,9 @@ fun ResumenScreen(
                                         onClick = {
                                             asignaturaInput = "Matemática"
                                             oaInput = "OA 8"
-                                            observacionInput = "Validado por UTP"
+                                            observacionInput = if (rolActual == RolUsuario.UTP) "Validado por UTP" else "Reportado por Docente de Aula"
                                             estadoLogradoInput = true
-                                            validadoDocenteInput = true
+                                            validadoDocenteInput = rolActual.puedeValidarYEliminarRemoto
                                             mostrarDialogoAgregar = true
                                         }
                                     ) {
@@ -345,24 +372,26 @@ fun ResumenScreen(
                                                 color = Color(0xFF475569)
                                             )
                                             Text(
-                                                text = if (remoto.validadoPorDocente) "✔ Validado por Docente UTP" else "⏳ Pendiente de validación",
+                                                text = if (remoto.validadoPorDocente) "✔ Validado por Jefatura UTP" else "⏳ Pendiente de validación UTP",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (remoto.validadoPorDocente) Color(0xFF2E7D32) else Color(0xFFE65100)
                                             )
                                         }
-                                        Row {
-                                            IconButton(onClick = {
-                                                remotoAEditar = remoto
-                                                textoObsRemota = remoto.observacionDocente
-                                                validadoRemoto = remoto.validadoPorDocente
-                                            }) {
-                                                Icon(Icons.Default.Edit, contentDescription = "Validar/Editar PUT", tint = MaterialTheme.colorScheme.primary)
-                                            }
-                                            IconButton(onClick = {
-                                                usuarioViewModel.eliminarAvanceEnServidor(remoto.id)
-                                            }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Eliminar DELETE", tint = MaterialTheme.colorScheme.error)
+                                        if (rolActual.puedeValidarYEliminarRemoto) {
+                                            Row {
+                                                IconButton(onClick = {
+                                                    remotoAEditar = remoto
+                                                    textoObsRemota = remoto.observacionDocente
+                                                    validadoRemoto = remoto.validadoPorDocente
+                                                }) {
+                                                    Icon(Icons.Default.Edit, contentDescription = "Validar/Editar PUT", tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                                IconButton(onClick = {
+                                                    usuarioViewModel.eliminarAvanceEnServidor(remoto.id)
+                                                }) {
+                                                    Icon(Icons.Default.Delete, contentDescription = "Eliminar DELETE", tint = MaterialTheme.colorScheme.error)
+                                                }
                                             }
                                         }
                                     }
@@ -395,6 +424,59 @@ fun ResumenScreen(
                 }
             }
         }
+    }
+
+    if (mostrarEditarPerfil) {
+        AlertDialog(
+            onDismissRequest = { mostrarEditarPerfil = false },
+            title = { Text("Modificar Perfil Escolar", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = nombreEditInput,
+                        onValueChange = { nombreEditInput = it },
+                        label = { Text("Nombre Completo") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = correoEditInput,
+                        onValueChange = { correoEditInput = it },
+                        label = { Text("Correo") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = direccionEditInput,
+                        onValueChange = { direccionEditInput = it },
+                        label = { Text("Comuna / Dirección") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    errorEditarPerfil?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (usuarioViewModel.actualizarPerfilUsuario(nombreEditInput, correoEditInput, direccionEditInput)) {
+                            mostrarEditarPerfil = false
+                        } else {
+                            errorEditarPerfil = "Verifica que los campos no estén vacíos y el correo tenga @."
+                        }
+                    }
+                ) {
+                    Text("Guardar Cambios")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarEditarPerfil = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     itemAEditar?.let { item ->
@@ -438,7 +520,7 @@ fun ResumenScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = validadoRemoto, onCheckedChange = { validadoRemoto = it })
-                        Text("Validado por Docente UTP", fontSize = 13.sp)
+                        Text("Validado por Jefatura UTP", fontSize = 13.sp)
                     }
                 }
             },
@@ -509,12 +591,14 @@ fun ResumenScreen(
                         )
                         Text("Objetivo logrado ✅", fontSize = 13.sp)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = validadoDocenteInput,
-                            onCheckedChange = { validadoDocenteInput = it }
-                        )
-                        Text("Validado profesionalmente UTP", fontSize = 13.sp)
+                    if (rolActual.puedeValidarYEliminarRemoto) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = validadoDocenteInput,
+                                onCheckedChange = { validadoDocenteInput = it }
+                            )
+                            Text("Validado profesionalmente UTP", fontSize = 13.sp)
+                        }
                     }
                 }
             },
@@ -535,7 +619,7 @@ fun ResumenScreen(
                                 codigoOa = oaInput.trim(),
                                 observacion = obsFinal,
                                 acertado = estadoLogradoInput,
-                                validado = validadoDocenteInput
+                                validado = if (rolActual.puedeValidarYEliminarRemoto) validadoDocenteInput else false
                             )
                             mostrarDialogoAgregar = false
                         }

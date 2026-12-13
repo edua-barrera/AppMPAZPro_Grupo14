@@ -8,6 +8,7 @@ import cl.duoc.appmpazpro_grupo14.data.local.entity.ProgresoDesafioEntity
 import cl.duoc.appmpazpro_grupo14.data.local.entity.UsuarioEntity
 import cl.duoc.appmpazpro_grupo14.data.remote.AvanceRemotoDto
 import cl.duoc.appmpazpro_grupo14.data.remote.BackendClient
+import cl.duoc.appmpazpro_grupo14.model.RolUsuario
 import cl.duoc.appmpazpro_grupo14.model.UsuarioErrores
 import cl.duoc.appmpazpro_grupo14.model.UsuarioUiState
 import kotlinx.coroutines.flow.*
@@ -40,17 +41,20 @@ class UsuarioViewModel(application: Application) : AndroidViewModel(application)
     private val _estadoServidor = MutableStateFlow("Listo para sincronizar con UTP")
     val estadoServidor: StateFlow<String> = _estadoServidor.asStateFlow()
 
-    private val _modoDocenteUtp = MutableStateFlow(false)
-    val modoDocenteUtp: StateFlow<Boolean> = _modoDocenteUtp.asStateFlow()
+    private val _rolActual = MutableStateFlow(RolUsuario.ESTUDIANTE)
+    val rolActual: StateFlow<RolUsuario> = _rolActual.asStateFlow()
 
     init {
         cargarUsuarioDesdeSQLite()
         sincronizarDesdeServidor()
     }
 
-    fun alternarModoDocente(activado: Boolean) {
-        _modoDocenteUtp.value = activado
-        if (activado) sincronizarDesdeServidor()
+    fun seleccionarRol(nuevoRol: RolUsuario) {
+        _rolActual.value = nuevoRol
+        _estado.update { it.copy(rol = nuevoRol) }
+        if (nuevoRol.puedeCrearRemoto || nuevoRol.puedeValidarYEliminarRemoto) {
+            sincronizarDesdeServidor()
+        }
     }
 
     private fun cargarUsuarioDesdeSQLite() {
@@ -118,9 +122,64 @@ class UsuarioViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun recuperarClave(correoInput: String, nuevaClave: String): Result<String> {
+        val usuario = usuarioEnBaseDatos
+            ?: return Result.failure(IllegalStateException("No existe ningún usuario registrado en el dispositivo."))
+
+        if (!usuario.correo.equals(correoInput.trim(), ignoreCase = true)) {
+            return Result.failure(IllegalArgumentException("El correo no coincide con la cuenta registrada."))
+        }
+        if (nuevaClave.length < 6) {
+            return Result.failure(IllegalArgumentException("La nueva clave debe tener al menos 6 caracteres."))
+        }
+
+        viewModelScope.launch {
+            val actualizado = usuario.copy(clave = nuevaClave)
+            usuarioDao.actualizarUsuario(actualizado)
+            usuarioEnBaseDatos = actualizado
+            _estado.update { it.copy(clave = nuevaClave) }
+        }
+        return Result.success("Clave actualizada correctamente en SQLite.")
+    }
+
+    fun actualizarPerfilUsuario(nuevoNombre: String, nuevoCorreo: String, nuevaDireccion: String): Boolean {
+        if (nuevoNombre.isBlank() || !nuevoCorreo.contains("@") || nuevaDireccion.isBlank()) {
+            return false
+        }
+        viewModelScope.launch {
+            val base = usuarioEnBaseDatos ?: UsuarioEntity(
+                id = usuarioIdActual,
+                nombre = nuevoNombre.trim(),
+                correo = nuevoCorreo.trim(),
+                clave = _estado.value.clave.ifBlank { "123456" },
+                direccion = nuevaDireccion.trim(),
+                aceptaTerminos = true
+            )
+            val entidadActualizada = base.copy(
+                nombre = nuevoNombre.trim(),
+                correo = nuevoCorreo.trim(),
+                direccion = nuevaDireccion.trim()
+            )
+            if (base.id == 0) {
+                val idGenerado = usuarioDao.insertarUsuario(entidadActualizada)
+                usuarioIdActual = idGenerado.toInt()
+            } else {
+                usuarioDao.actualizarUsuario(entidadActualizada)
+            }
+            _estado.update {
+                it.copy(
+                    nombre = nuevoNombre.trim(),
+                    correo = nuevoCorreo.trim(),
+                    direccion = nuevaDireccion.trim()
+                )
+            }
+        }
+        return true
+    }
+
     fun cerrarSesion() {
         _sesionActiva.value = false
-        _modoDocenteUtp.value = false
+        _rolActual.value = RolUsuario.ESTUDIANTE
         _errorLogin.value = null
         _estado.value = UsuarioUiState()
     }
@@ -151,6 +210,7 @@ class UsuarioViewModel(application: Application) : AndroidViewModel(application)
                 if (usuarioIdActual == 0) {
                     usuarioIdActual = nuevoId.toInt()
                 }
+                _rolActual.value = estadoActual.rol
                 _sesionActiva.value = true
             }
         }

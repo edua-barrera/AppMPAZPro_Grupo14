@@ -20,8 +20,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("mpaz_grupo14_key.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "mpaz2026"
+            keyAlias = "key_grupo14"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "mpaz2026"
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
