@@ -46,16 +46,33 @@ El proyecto sigue una arquitectura **MVVM (Model - View - ViewModel)** desacopla
 
 ---
 
-## 🔐 Control de Perfiles y Modo Repaso Guiado
+## 🔐 Control de Roles, Seguridad y Modo Repaso Guiado
 
-- **Separación de Roles en Credencial (`ResumenScreen`):**
-    - **Perfil Estudiante 3.º Básico:** Vista de lectura de credencial escolar, logros obtenidos y compañeros Pokédex desbloqueados.
-    - **Perfil Docente / Jefatura UTP:** Habilita la edición/eliminación local en SQLite y el panel de **Informe Pedagógico UTP (Spring Boot)** para crear, validar profesionalmente y auditar avances de Objetivos de Aprendizaje en tiempo real.
+- **Gestión de Acceso y Credencial (`RegistroScreen` / `ResumenScreen`):**
+    - Registro e inicio de sesión validados en lógica (`UsuarioViewModel`) con almacenamiento offline en SQLite (`Room`).
+    - **Recuperación de contraseña** mediante verificación de correo registrado y actualización en base de datos local.
+    - **Modificación de perfil** en tiempo real desde la credencial escolar (`UsuarioEntity`).
+- **4 Roles con Privilegios Diferenciados (`RolUsuario`):**
+    - **Estudiante 3.º Básico:** Vista de solo lectura de credencial escolar, logros obtenidos y compañeros Pokédex desbloqueados.
+    - **Apoderado:** Lectura de bitácora y edición de observaciones familiares en SQLite (`Room`).
+    - **Docente de Aula:** Gestión de bitácora local y creación de nuevos registros pedagógicos en el servidor (`POST`).
+    - **Jefatura UTP:** Control total CRUD (`GET`, `POST`, `PUT` y `DELETE`) para auditar y validar oficialmente los Objetivos de Aprendizaje.
 - **Modo Repaso Guiado (`DataStore Preferences`):**
     - **Modo Estándar:** Desafíos formativos con evaluación directa.
-    - **Modo Repaso Activo:** Inyección reactiva en tiempo real de pistas conceptuales y apoyos visuales en las preguntas, nivelando el aprendizaje de forma inclusiva.
+    - **Modo Repaso Activo:** Inyección reactiva en tiempo real de pistas conceptuales y apoyos visuales en las preguntas.
 
 ---
+
+## 🌐 Endpoints Consumidos (Propios y Externos)
+
+- **Microservicio Propio (`mpaz-backend-grupo14` — `http://localhost:8080/`):**
+    - `GET /api/avances`: Obtiene el listado completo de informes pedagógicos UTP.
+    - `POST /api/avances`: Registra un nuevo avance escolar desde la app móvil.
+    - `PUT /api/avances/{id}`: Actualiza observaciones y estado de validación UTP.
+    - `DELETE /api/avances/{id}`: Elimina un registro pedagógico del servidor.
+- **API Externa Pública (`PokéAPI` — `https://pokeapi.co/api/v2/`):**
+    - `GET pokemon/{id}`: Obtiene nombre, tipos, altura, peso y sprite oficial del Pokémon recompensa.
+    - `GET pokemon-species/{id}`: Obtiene tasa de género y descripción en español para la ficha Pokédex.
 
 ## 🛠️ Stack Tecnológico
 
@@ -78,9 +95,12 @@ El proyecto sigue una arquitectura **MVVM (Model - View - ViewModel)** desacopla
 - **Institución:** Duoc UC — Sede San Bernardo
 - **Carrera:** Ingeniería en Informática
 - **Asignatura:** Desarrollo de Aplicaciones Móviles (DSY1105)
-- **Proyecto:** AppMPAZPro_Grupo14
+- **Equipo:** Grupo 14 — Desarrollo Individual (`AppMPAZPro_Grupo14`)
 - **Estudiante:** Eduardo Ignacio Barrera Ramos
 - **Establecimiento de Aplicación:** Escuela Escritora Marcela Paz (San Bernardo)
+- **Repositorios Públicos:**
+    - App Móvil: `https://github.com/edua-barrera/AppMPAZPro_Grupo14`
+    - Backend Spring Boot: `https://github.com/edua-barrera/mpaz-backend-grupo14`
 
 ---
 
@@ -114,6 +134,8 @@ El proyecto sigue una arquitectura **MVVM (Model - View - ViewModel)** desacopla
    
 ## 📦 Artefacto de Distribución Firmado:
 
-- **Binario: app/build/outputs/apk/release/app-release.apk**
-- **Alias de firma: key_grupo14 (Keystore .jks generado para distribución académica).**
+- **APK Firmado (Release):** `app/release/app-release.apk`
+- **Archivo Keystore (`.jks`):** `app/mpaz_grupo14_key.jks`
+- **Alias de Firma:** `key_grupo14`
+- **Pruebas Unitarias:** JUnit 4 + MockK + Kotlin Coroutines Test (`app/src/test/java/cl/duoc/appmpazpro_grupo14/MpazLogicaNegocioTest.kt`).
 
